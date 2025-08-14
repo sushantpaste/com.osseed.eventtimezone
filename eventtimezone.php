@@ -168,7 +168,7 @@ function eventtimezone_civicrm_postProcess($formName, &$form) {
  * Implements hook_civicrm_apiWrappers().
  */
 function eventtimezone_civicrm_entityTypes(&$entityTypes) {
-  $entityTypes['CRM_Event_DAO_Event']['fields_callback'][]
+  $entityTypes['Event']['fields_callback'][]
     = function ($class, &$fields) {
       $fields['timezone'] = array(
          'name' => 'timezone',
@@ -326,11 +326,34 @@ function eventtimezone_civicrm_alterContent( &$content, $context, $tplName, &$ob
   $eventConfirmPageContext = ($context == 'form' && $tplName == 'CRM/Event/Form/Registration/ThankYou.tpl');
 
   if ($eventInfoPageContext) {
-    $event_tz = get_timezone_for_events($object->_id);
+    $event_tz = get_timezone_for_events($object->getVar('_id'));
     $timezone = get_timezone_abbr($event_tz);
     if($eventInfoPageContext && $timezone != '_none' && !empty($timezone)) {
       // Add timezone besides the date data
-      $content = str_replace("</abbr>", " " . $timezone . " </abbr>", $content);
+      // $content = str_replace("</abbr>", " " . $timezone . " </abbr>", $content);
+
+      // Match existing date
+      if (preg_match(
+        '/(<div class="label">\s*When\s*<\/div>\s*<div class="content">\s*)([^<]+)(\s*<\/div>)/i',
+        $content,
+        $matches
+      )) {
+        // Extract original date string
+        $original_date = trim($matches[2]);
+
+        // Add timezone after each date (before and after 'to')
+        $new_date = preg_replace(
+          '/(\d{1,2}:\d{2}\s*(AM|PM))/i',
+          '$1 ' . $timezone,
+          $original_date
+        );
+
+        $content = preg_replace(
+            '/(<div class="label">\s*When\s*<\/div>\s*<div class="content">\s*)([^<]+)(\s*<\/div>)/i',
+            '$1' . $new_date . '$3',
+            $content
+        );
+      }
     }
   }
   elseif ($eventConfirmFormContext || $eventConfirmPageContext) {
